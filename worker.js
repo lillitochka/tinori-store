@@ -1,32 +1,19 @@
-// Cloudflare Worker template. Configure secrets TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID,
-// bind a D1 database as DB, and set ALLOWED_ORIGIN to your GitHub Pages URL.
-export default { async fetch(request, env) {
-  const origin = request.headers.get('Origin') || '';
-  const allowed = env.ALLOWED_ORIGIN || 'https://lillitochka.github.io';
-  const headers = {'Access-Control-Allow-Origin': origin === allowed ? origin : allowed,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'};
-  if (request.method === 'OPTIONS') return new Response(null,{headers});
-  if (request.method !== 'POST') return Response.json({error:'Method not allowed'},{status:405,headers});
-  if (origin && origin !== allowed) return Response.json({error:'Origin not allowed'},{status:403,headers});
-  try {
-    const data = await request.json();
-    if (!data || !['catalog','keychain'].includes(data.type) || !data.name || !data.contact) return Response.json({error:'Перевірте обов’язкові поля.'},{status:400,headers});
-    let orderId='';
-    for(let i=0;i<80;i++){
-      const candidate=String(1+Math.floor(Math.random()*9999)).padStart(4,'0');
-      try { await env.DB.prepare('INSERT INTO orders (id, created_at, payload) VALUES (?, ?, ?)').bind(candidate,new Date().toISOString(),JSON.stringify(data)).run(); orderId=candidate; break; }
-      catch(e){ if(!String(e).toLowerCase().includes('unique')) throw e; }
-    }
-    if(!orderId) throw new Error('Не вдалося створити номер замовлення. Спробуйте ще раз.');
-    const details=[`Замовлення TINORI #${orderId}`,`Тип: ${data.type==='keychain'?'Брелок':'Каталог'}`,`Ім’я: ${data.name}`,`Контакт: ${data.contact}`,`Пакування: ${data.packing||'—'}`,`Промокод: ${data.promo||'—'}`,`Коментар: ${data.comment||'—'}`];
-    if(data.hardware) details.push(`Кріплення: ${{carabiner:'Карабін',ring:'Кільце',chain:'Ланцюжок',base:'Основа для брелока'}[data.hardware] || data.hardware}`);
-    if(data.beads?.length) details.push('Намистинки: '+data.beads.map(x=>x.name).join(', '));
-    if(data.items?.length) details.push('Товари: '+data.items.map(x=>`${x.name} × ${x.quantity}`).join('; '));
-    const caption=details.join('\n').slice(0,1000);
-    const api=`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}`;
-    if(data.preview){
-      const bytes=Uint8Array.from(atob(data.preview),c=>c.charCodeAt(0));const fd=new FormData();fd.append('chat_id',env.TELEGRAM_CHAT_ID);fd.append('photo',new Blob([bytes],{type:'image/png'}),'tinori-keychain.png');fd.append('caption',caption);
-      const sent=await fetch(api+'/sendPhoto',{method:'POST',body:fd});if(!sent.ok)throw new Error('Telegram не прийняв фото замовлення.');
-    } else {const sent=await fetch(api+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text:caption})});if(!sent.ok)throw new Error('Telegram не прийняв замовлення.');}
-    return Response.json({ok:true,orderId},{headers});
-  } catch(e){ return Response.json({error:e.message||'Помилка сервера.'},{status:500,headers}); }
-}};
+const STATUSES=['Новий','Підтверджений','Виконується','Відправлений','Завершений'];
+const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
+function cors(request,env){const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||'https://lillitochka.github.io';return {origin,allowed,headers:{'Access-Control-Allow-Origin':origin===allowed?origin:allowed,'Access-Control-Allow-Methods':'GET, POST, PATCH, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'}}}
+function b64(bytes){let s='';for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+async function sign(payload,secret){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(payload))))}
+async function makeToken(secret){const payload=b64(new TextEncoder().encode(JSON.stringify({exp:Date.now()+8*60*60*1000,role:'admin'})));return payload+'.'+await sign(payload,secret)}
+async function validToken(request,secret){try{const t=(request.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'');const [p,s]=t.split('.');if(!p||!s||await sign(p,secret)!==s)return false;const d=JSON.parse(new TextDecoder().decode(unb64(p)));return d.role==='admin'&&d.exp>Date.now()}catch{return false}}
+async function sendTelegram(data,id,env){if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID)throw new Error('Не налаштовано Telegram-бота. Замовлення збережено, але сповіщення не надіслано.');const lines=[`Замовлення TINORI #${id}`,`Ім’я: ${data.name}`,`Контакт: ${data.contact}`,`Пакування: ${data.packing||'—'}`,`Коментар: ${data.comment||'—'}`];if(data.items?.length)lines.push('Товари: '+data.items.map(x=>`${x.name} × ${x.quantity||1} — ${x.price||0} грн`).join('; '));const res=await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text:lines.join('\n')})});if(!res.ok)throw new Error('Telegram не прийняв замовлення.')}
+export default {async fetch(request,env){const c=cors(request,env),h=c.headers;if(request.method==='OPTIONS')return new Response(null,{headers:h});if(c.origin&&c.origin!==c.allowed)return json({error:'Origin not allowed'},403,h);const url=new URL(request.url);try{
+if(request.method==='POST'&&url.pathname==='/admin/login'){if(!env.ADMIN_PASSWORD)return json({error:'ADMIN_PASSWORD не налаштовано.'},503,h);const d=await request.json();if(d.password!==env.ADMIN_PASSWORD)return json({error:'Неправильний пароль.'},401,h);return json({ok:true,token:await makeToken(env.ADMIN_PASSWORD)},200,h)}
+if(request.method==='GET'&&url.pathname==='/order'){const id=(url.searchParams.get('id')||'').trim();if(!/^\d{4}$/.test(id))return json({error:'Введіть чотири цифри номера.'},400,h);const row=await env.DB.prepare('SELECT id, created_at, payload FROM orders WHERE id = ?').bind(id).first();if(!row)return json({error:'Замовлення не знайдено.'},404,h);const order=JSON.parse(row.payload);return json({orderId:row.id,createdAt:row.created_at,order:{...order,status:order.status||'Новий'}},200,h)}
+if(url.pathname.startsWith('/admin/')){if(!env.ADMIN_PASSWORD||!await validToken(request,env.ADMIN_PASSWORD))return json({error:'Потрібно увійти знову.'},401,h);
+if(request.method==='GET'&&url.pathname==='/admin/orders'){const r=await env.DB.prepare('SELECT id, created_at, payload FROM orders ORDER BY created_at DESC').all();return json({orders:(r.results||[]).map(x=>({id:x.id,created_at:x.created_at,payload:{...JSON.parse(x.payload),status:JSON.parse(x.payload).status||'Новий'}}))},200,h)}
+const match=url.pathname.match(/^\/admin\/orders\/(\d{4})$/);if(request.method==='PATCH'&&match){const d=await request.json();if(!STATUSES.includes(d.status))return json({error:'Невідомий статус.'},400,h);const row=await env.DB.prepare('SELECT payload FROM orders WHERE id = ?').bind(match[1]).first();if(!row)return json({error:'Замовлення не знайдено.'},404,h);const payload={...JSON.parse(row.payload),status:d.status};await env.DB.prepare('UPDATE orders SET payload = ? WHERE id = ?').bind(JSON.stringify(payload),match[1]).run();return json({ok:true,status:d.status},200,h)}
+}
+if(request.method==='POST'&&url.pathname==='/'){const data=await request.json();if(!data||data.type!=='catalog'||!data.name||!data.contact||!Array.isArray(data.items)||!data.items.length)return json({error:'Перевірте дані замовлення.'},400,h);let id='';for(let i=0;i<100;i++){const candidate=String(1+Math.floor(Math.random()*9999)).padStart(4,'0');try{await env.DB.prepare('INSERT INTO orders (id, created_at, payload) VALUES (?, ?, ?)').bind(candidate,new Date().toISOString(),JSON.stringify({...data,status:'Новий'})).run();id=candidate;break}catch(e){if(!String(e).toLowerCase().includes('unique'))throw e}}if(!id)return json({error:'Не вдалося створити номер замовлення.'},503,h);await sendTelegram(data,id,env);return json({ok:true,orderId:id},200,h)}
+return json({error:'Not found'},404,h)
+}catch(e){return json({error:e.message||'Помилка сервера.'},500,h)}}};
