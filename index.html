@@ -1,56 +1,19 @@
 <!doctype html>
 <html lang="uk">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8e7e8">
-  <meta name="description" content="TINORI — магазин цікавих знахідок, милих дрібничок та різних речей.">
-  <title>TINORI SHOP</title>
-  <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8e7e8">
+<meta name="description" content="TINORI — магазин цікавих знахідок, милих дрібничок та різних речей."><title>TINORI SHOP</title><link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="#top" aria-label="TINORI — на головну">
-      <img src="assets/tinori-logo.jpg" alt="Логотип TINORI SHOP">
-    </a>
-    <nav class="header-actions" aria-label="Головна навігація">
-      <a class="icon-link" href="#catalog" aria-label="Кошик" title="Кошик">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
-      </a>
-      <button class="icon-button" type="button" aria-label="Особистий кабінет" title="Особистий кабінет" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
-      </button>
-    </nav>
-  </header>
-
-  <main id="top">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">TINORI SHOP</p>
-        <h1 id="hero-title">Милі знахідки<br>для тебе ♡</h1>
-        <p class="hero-description">Магазин цікавих знахідок, милих дрібничок та різних речей.</p>
-        <a class="primary-button" href="#catalog">Переглянути товари</a>
-      </div>
-      <div class="hero-image-wrap">
-        <img class="hero-image" src="assets/hero-hamster.jpg" alt="Маленький хом'ячок у ніжно-рожевій тканині">
-      </div>
-    </section>
-
-    <section class="quick-links" aria-label="Інформація про магазин">
-      <button class="info-button" data-modal="delivery">Доставка</button>
-      <button class="info-button" data-modal="payment">Оплата</button>
-      <button class="info-button" data-modal="about">Про нас</button>
-      <button class="info-button" data-modal="contacts">Контакти</button>
-    </section>
-
-  </main>
-
-  <div class="modal-backdrop" id="modal-backdrop" hidden>
-    <section class="info-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <button class="modal-close" type="button" aria-label="Закрити">×</button>
-      <div id="modal-content"></div>
-    </section>
-  </div>
-  <script src="script.js"></script>
-</body>
-</html>
+<header class="site-header"><a class="brand" href="#top"><img src="assets/IMG_20261227_151504_630.jpg" alt="TINORI SHOP"></a><div class="header-actions"><button class="icon-button" id="account-open" aria-label="Особистий кабінет" title="Особистий кабінет">♙</button><button class="icon-button cart-trigger" id="cart-open" aria-label="Кошик" title="Кошик">♧<span id="cart-count">0</span></button></div></header>
+<main id="top">
+<section class="hero"><div class="hero-copy"><p class="eyebrow">TINORI SHOP</p><h1>Милі знахідки<br>для тебе ♡</h1><p class="hero-description">Магазин цікавих знахідок, милих дрібничок та різних речей.</p><a class="primary-button" href="#catalog">Переглянути товари</a></div><div class="hero-image-wrap"><img class="hero-image" src="assets/IMG_20261227_151505_289.jpg" alt="Хом'ячок у ніжно-рожевій тканині"></div></section>
+<section class="quick-links"><button class="info-button" data-modal="delivery">Доставка</button><button class="info-button" data-modal="payment">Оплата</button><button class="info-button" data-modal="about">Про нас</button><button class="info-button" data-modal="contacts">Контакти</button></section>
+<section class="catalog" id="catalog"><div class="section-heading"><p class="eyebrow">ЗНАЙДИ СВОЄ ♡</p><h2>Наші товари</h2></div><div class="category-list" id="categories"></div><div class="product-grid" id="products"></div></section>
+</main>
+<aside class="cart-drawer" id="cart-drawer" aria-label="Кошик" aria-hidden="true"><div class="drawer-head"><h2>Мій кошик</h2><button class="close-x" id="cart-close" aria-label="Закрити">×</button></div><div id="cart-items" class="cart-items"></div><div class="cart-bottom"><div class="total-line"><span>Разом</span><strong id="cart-total">0 грн</strong></div><button class="primary-button full" id="checkout-open">Оформити замовлення</button></div></aside><div class="drawer-shade" id="drawer-shade" hidden></div>
+<div class="modal-backdrop" id="modal-backdrop" hidden><section class="info-modal" role="dialog" aria-modal="true"><button class="modal-close" type="button" aria-label="Закрити">×</button><div id="modal-content"></div></section></div>
+<div class="modal-backdrop" id="product-backdrop" hidden><section class="info-modal product-modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-product aria-label="Закрити">×</button><div id="product-content"></div></section></div>
+<div class="modal-backdrop" id="account-backdrop" hidden><section class="info-modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-account aria-label="Закрити">×</button><div id="account-content"><h2>Особистий кабінет</h2><p>Хто ви?</p><div class="button-row"><button class="primary-button" id="buyer-choice">Я покупець</button><button class="secondary-button" id="admin-choice">Я адміністратор</button></div></div></section></div>
+<div class="modal-backdrop" id="checkout-backdrop" hidden><section class="info-modal checkout-modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-checkout aria-label="Закрити">×</button><div id="checkout-content"></div></section></div>
+<script src="script.js"></script></body></html>
