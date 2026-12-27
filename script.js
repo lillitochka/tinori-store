@@ -3,33 +3,13 @@ let products = [];
 
 const API_URL = 'https://tinori-api.villie803.workers.dev';
 
-const categories = [
-  'Усі товари',
-  'Нічники 💡',
-  'Пенали 👝',
-  'Для телефону 📱',
-  'Брелки 🐱',
-  'Міні баночки 🧴',
-  'Інше 🛍️'
-];
-
+let categories = ['Усі товари'];
 let activeCategory = 'Усі товари';
 let cart = JSON.parse(localStorage.getItem('tinori-cart') || '[]');
 
 const $ = s => document.querySelector(s);
 const money = n => `${n} грн`;
 const save = () => localStorage.setItem('tinori-cart', JSON.stringify(cart));
-
-const productIds = {
-  'Лампа Hello Kitty': 'lamp',
-  'Пенал Hello Kitty': 'hk-case',
-  'Пенал Pusheen': 'pusheen',
-  'Рожева гумка для волосся': 'ties',
-  'Силіконовий ліпер для телефону': 'leaper',
-  'Брелок-котик': 'cats',
-  'Мініфлакон для парфумів': 'perfume',
-  'Патчі для обличчя ⭐': 'patches'
-};
 
 async function loadProducts() {
   try {
@@ -40,19 +20,26 @@ async function loadProducts() {
     if (!data.success) throw new Error('Не вдалося отримати товари');
 
     products = data.products.map(p => ({
-      id: productIds[p.name] || String(p.id),
+      id: String(p.id),
+      dbId: p.id,
       name: p.name,
       category: p.category,
-      price: p.price_uah,
-      stock: p.stock,
+      price: Number(p.price_uah),
+      stock: Number(p.stock),
       images: p.images || [],
       description: p.description || '',
       variants: (p.variants || []).map(v => v.name),
-      variantStock: (p.variants || []).map(v => v.stock)
+      variantStock: (p.variants || []).map(v => Number(v.stock))
     }));
 
+    categories = [
+      'Усі товари',
+      ...new Set(products.map(p => p.category).filter(Boolean))
+    ];
+
     const availableIds = products.map(p => p.id);
-    cart = cart.filter(item => availableIds.includes(item.id));
+    cart = cart.filter(item => availableIds.includes(String(item.id)));
+    cart.forEach(item => item.id = String(item.id));
     save();
 
     renderCategories();
@@ -68,8 +55,9 @@ async function loadProducts() {
 
 function photo(p, cls = 'product-photo') {
   const src = p.images?.[0];
+
   return src
-    ? `<img class="${cls}" src="assets/products/${src}" alt="${p.name}" onerror="this.outerHTML='<div class=\\'product-photo placeholder\\'>Фото товару</div>'">`
+    ? `<img class="${cls}" src="./${src}" alt="${p.name}" onerror="this.style.display='none'">`
     : `<div class="${cls} placeholder">Фото товару</div>`;
 }
 
@@ -110,13 +98,13 @@ function renderProducts() {
 }
 
 function showProduct(id) {
-  const p = products.find(x => x.id === id);
+  const p = products.find(x => x.id === String(id));
   if (!p) return;
 
   $('#product-content').innerHTML = `
     <div class="gallery">
       ${p.images.map(src =>
-        `<img src="assets/products/${src}" alt="${p.name}" onerror="this.style.display='none'">`
+        `<img src="./${src}" alt="${p.name}" onerror="this.style.display='none'">`
       ).join('')}
     </div>
     <h2>${p.name}</h2>
@@ -144,10 +132,10 @@ function showProduct(id) {
 }
 
 function addToCart(id, variant = null) {
-  const p = products.find(x => x.id === id);
+  const p = products.find(x => x.id === String(id));
   if (!p) return;
 
-  const key = id + ':' + variant;
+  const key = String(id) + ':' + variant;
   const found = cart.find(x => x.key === key);
   const available = variant === null ? p.stock : p.variantStock[variant];
 
@@ -156,7 +144,7 @@ function addToCart(id, variant = null) {
   }
 
   if (found) found.qty++;
-  else cart.push({ key, id, variant, qty: 1 });
+  else cart.push({ key, id: String(id), variant, qty: 1 });
 
   save();
   renderCart();
@@ -165,7 +153,7 @@ function addToCart(id, variant = null) {
 function renderCart() {
   const count = cart.reduce((a, x) => a + x.qty, 0);
   const total = cart.reduce((a, x) => {
-    const p = products.find(p => p.id === x.id);
+    const p = products.find(p => p.id === String(x.id));
     return a + (p ? p.price * x.qty : 0);
   }, 0);
 
@@ -174,12 +162,12 @@ function renderCart() {
 
   $('#cart-items').innerHTML = cart.length
     ? cart.map(x => {
-        const p = products.find(z => z.id === x.id);
+        const p = products.find(z => z.id === String(x.id));
         if (!p) return '';
 
         return `
           <div class="cart-row">
-            <div class="cart-thumb"></div>
+            <div class="cart-thumb">${photo(p, 'cart-photo')}</div>
             <div>
               <strong>${p.name}</strong>
               <small>${x.variant !== null ? p.variants[x.variant] + ' · ' : ''}${money(p.price)}</small>
@@ -215,7 +203,7 @@ function changeQty(key, d) {
   const x = cart.find(a => a.key === key);
   if (!x) return;
 
-  const p = products.find(a => a.id === x.id);
+  const p = products.find(a => a.id === String(x.id));
   if (!p) return;
 
   if (d > 0) {
@@ -266,59 +254,152 @@ $('#checkout-open').onclick = () => {
 
   $('#checkout-content').innerHTML = `
     <h2>Оформлення замовлення</h2>
+
     <div class="checkout-items">
       ${cart.map(x => {
-        const p = products.find(z => z.id === x.id);
+        const p = products.find(z => z.id === String(x.id));
         if (!p) return '';
         return `<div class="checkout-item">
-          <div class="cart-thumb"></div>
-          ${p.name}<br>${x.qty} × ${money(p.price)}
+          ${p.name}${x.variant !== null ? ' — ' + p.variants[x.variant] : ''}
+          <br>${x.qty} × ${money(p.price)}
         </div>`;
       }).join('')}
     </div>
+
     <label class="form-field">
-      <span>Ім’я (необов’язково)</span>
-      <input id="buyer-name" placeholder="Твоє ім’я">
+      <span>Ім’я</span>
+      <input id="buyer-name" placeholder="Твоє ім’я" required>
     </label>
-    <p>Як з тобою зв’язатися?</p>
-    <div class="button-row">
-      <button class="secondary-button" data-contact="Instagram">Instagram</button>
-      <button class="secondary-button" data-contact="Telegram">Telegram</button>
-    </div>
+
     <label class="form-field">
-      <span>Твій нік</span>
+      <span>Номер телефону</span>
+      <input id="buyer-phone" type="tel" placeholder="+380..." required>
+    </label>
+
+    <label class="form-field">
+      <span>Місто</span>
+      <input id="buyer-city" placeholder="Місто доставки">
+    </label>
+
+    <label class="form-field">
+      <span>Відділення або поштомат Нової пошти</span>
+      <input id="buyer-branch" placeholder="Номер відділення">
+    </label>
+
+    <label class="form-field">
+      <span>Спосіб доставки</span>
+      <select id="delivery-method">
+        <option value="Нова пошта">Нова пошта</option>
+      </select>
+    </label>
+
+    <label class="form-field">
+      <span>Спосіб зв’язку</span>
+      <select id="contact-method">
+        <option value="Instagram">Instagram</option>
+        <option value="Telegram">Telegram</option>
+      </select>
+    </label>
+
+    <label class="form-field">
+      <span>Нік у вибраному месенджері</span>
       <input id="buyer-handle" placeholder="@username">
     </label>
+
     <label class="form-field">
-      <span>Промокод (за наявності)</span>
-      <input id="promo" placeholder="Введи промокод">
+      <span>Коментар до замовлення</span>
+      <textarea id="buyer-comment" placeholder="Побажання до замовлення"></textarea>
     </label>
-    <p class="form-note">Після оформлення ми зв’яжемося з тобою для уточнення деталей доставки.</p>
+
+    <p class="form-note">Після оформлення ми зв’яжемося з тобою для уточнення деталей.</p>
     <button class="primary-button full" id="place-order">Підтвердити замовлення</button>
   `;
 
   $('#checkout-backdrop').hidden = false;
 
-  let method = '';
+  $('#place-order').onclick = async () => {
+    const button = $('#place-order');
+    const name = $('#buyer-name').value.trim();
+    const phone = $('#buyer-phone').value.trim();
+    const handle = $('#buyer-handle').value.trim();
 
-  document.querySelectorAll('[data-contact]').forEach(b => {
-    b.onclick = () => {
-      method = b.dataset.contact;
-      document.querySelectorAll('[data-contact]').forEach(x =>
-        x.className = 'secondary-button'
-      );
-      b.className = 'primary-button';
-    };
-  });
-
-  $('#place-order').onclick = () => {
-    if (!method || !$('#buyer-handle').value.trim()) {
-      return alert('Обери спосіб зв’язку та введи свій нік.');
+    if (!name || !phone) {
+      return alert('Вкажи ім’я та номер телефону.');
     }
 
-    alert(
-      'Дякуємо за замовлення! ♡\nМи скоро зв’яжемося з тобою! 💌\n\nЦе демонстраційна версія: оформлення ще не надсилає реальне замовлення.'
-    );
+    if (!/^\+?[0-9\s()-]{9,20}$/.test(phone)) {
+      return alert('Перевір номер телефону.');
+    }
+
+    if (!handle) {
+      return alert('Вкажи свій нік для зв’язку.');
+    }
+
+    const items = cart.map(x => {
+      const p = products.find(z => z.id === String(x.id));
+
+      return {
+        product_id: p.dbId,
+        quantity: x.qty,
+        variant_name: x.variant !== null ? p.variants[x.variant] : ''
+      };
+    });
+
+    const contactMethod = $('#contact-method').value;
+    const comment = [
+      $('#buyer-comment').value.trim(),
+      `Зв’язок: ${contactMethod}`,
+      `Нік: ${handle}`
+    ].filter(Boolean).join('\n');
+
+    const payload = {
+      customer_name: name,
+      customer_phone: phone,
+      delivery_method: $('#delivery-method').value,
+      delivery_city: $('#buyer-city').value.trim(),
+      delivery_branch: $('#buyer-branch').value.trim(),
+      payment_method: 'Узгоджується з магазином',
+      comment,
+      items
+    };
+
+    button.disabled = true;
+    button.textContent = 'Надсилаємо...';
+
+    try {
+      const response = await fetch(`${API_URL}/api/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Не вдалося оформити замовлення');
+      }
+
+      const orderNumber = result.order?.order_number;
+
+      cart = [];
+      save();
+      renderCart();
+
+      $('#checkout-backdrop').hidden = true;
+
+      alert(
+        name.toLowerCase() === 'тест'
+          ? 'Тестове замовлення успішно створено! Номер не присвоєно.'
+          : `Дякуємо за замовлення! ♡\nНомер замовлення: ${orderNumber || 'уточнюється'}`
+      );
+
+      await loadProducts();
+
+    } catch (error) {
+      alert(error.message);
+      button.disabled = false;
+      button.textContent = 'Підтвердити замовлення';
+    }
   };
 };
 
@@ -354,8 +435,7 @@ $('#admin-choice').onclick = () => {
       <span>Пароль</span>
       <input type="password" placeholder="Пароль адміністратора">
     </label>
-    <p class="form-note">Безпечний вхід і адмін-панель потребують серверної авторизації Cloudflare.</p>
-    <p>У цій демоверсії вхід вимкнений.</p>
+    <p class="form-note">Безпечний вхід і адмін-панель ще налаштовуються.</p>
   `;
 };
 
