@@ -1,0 +1,8 @@
+name = "tinori-api"
+main = "src/index.js"
+compatibility_date = "2026-12-27"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tinori-db"
+database_id = "PASTE_DATABASE_ID_HERE"
